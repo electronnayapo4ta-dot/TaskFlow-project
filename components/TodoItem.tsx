@@ -1,0 +1,276 @@
+import React from "react";
+import {
+  View,
+  Text,
+  Pressable,
+  StyleSheet,
+  Platform,
+} from "react-native";
+import { Feather } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+  runOnJS,
+} from "react-native-reanimated";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Colors from "@/constants/colors";
+import type { TodoItem as TodoItemType } from "@/lib/storage";
+
+interface TodoItemProps {
+  item: TodoItemType;
+  onToggle: (id: string) => void;
+  onDelete: (id: string) => void;
+}
+
+const SWIPE_THRESHOLD = -80;
+
+export default function TodoItem({ item, onToggle, onDelete }: TodoItemProps) {
+  const isCompleted = item.status === "Completed";
+  const translateX = useSharedValue(0);
+  const itemHeight = useSharedValue(64);
+  const itemOpacity = useSharedValue(1);
+
+  const triggerHaptic = () => {
+    if (Platform.OS !== "web") {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+  };
+
+  const triggerDelete = () => {
+    if (Platform.OS !== "web") {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    }
+    itemHeight.value = withTiming(0, { duration: 250 });
+    itemOpacity.value = withTiming(0, { duration: 200 }, () => {
+      runOnJS(onDelete)(item.id);
+    });
+  };
+
+  const handleTogglePress = () => {
+    triggerHaptic();
+    onToggle(item.id);
+  };
+
+  const pan = Gesture.Pan()
+    .activeOffsetX([-10, 10])
+    .onUpdate((e) => {
+      if (e.translationX < 0) {
+        translateX.value = Math.max(e.translationX, -120);
+      }
+    })
+    .onEnd((e) => {
+      if (e.translationX < SWIPE_THRESHOLD) {
+        translateX.value = withTiming(-120);
+        runOnJS(triggerDelete)();
+      } else {
+        translateX.value = withSpring(0);
+      }
+    });
+
+  const animatedItemStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }],
+  }));
+
+  const animatedDeleteStyle = useAnimatedStyle(() => ({
+    opacity: translateX.value < -20 ? withTiming(1) : withTiming(0),
+  }));
+
+  const containerStyle = useAnimatedStyle(() => ({
+    height: itemHeight.value === 64 ? undefined : itemHeight.value,
+    opacity: itemOpacity.value,
+    overflow: "hidden" as const,
+  }));
+
+  const categoryColor = getCategoryColor(item.category);
+
+  const innerContent = (
+    <View style={styles.container}>
+      <Pressable
+        onPress={handleTogglePress}
+        style={styles.checkButton}
+        testID={`todo-toggle-${item.id}`}
+      >
+        <View
+          style={[
+            styles.checkbox,
+            isCompleted && {
+              backgroundColor: Colors.light.teal,
+              borderColor: Colors.light.teal,
+            },
+          ]}
+        >
+          {isCompleted && (
+            <Feather name="check" size={14} color="#fff" />
+          )}
+        </View>
+      </Pressable>
+
+      <Pressable
+        onPress={handleTogglePress}
+        style={styles.content}
+      >
+        <Text
+          style={[
+            styles.text,
+            isCompleted && styles.textCompleted,
+          ]}
+          numberOfLines={1}
+        >
+          {item.text}
+        </Text>
+        <View style={styles.metaRow}>
+          <View
+            style={[
+              styles.categoryBadge,
+              { backgroundColor: categoryColor + "18" },
+            ]}
+          >
+            <View
+              style={[
+                styles.categoryDot,
+                { backgroundColor: categoryColor },
+              ]}
+            />
+            <Text
+              style={[styles.categoryText, { color: categoryColor }]}
+            >
+              {item.category}
+            </Text>
+          </View>
+        </View>
+      </Pressable>
+
+      {Platform.OS === "web" && (
+        <Pressable
+          onPress={() => {
+            onDelete(item.id);
+          }}
+          style={styles.webDeleteBtn}
+          testID={`todo-delete-${item.id}`}
+        >
+          <Feather name="x" size={16} color={Colors.light.textMuted} />
+        </Pressable>
+      )}
+    </View>
+  );
+
+  if (Platform.OS === "web") {
+    return (
+      <Animated.View style={containerStyle}>
+        <View style={styles.wrapper}>{innerContent}</View>
+      </Animated.View>
+    );
+  }
+
+  return (
+    <Animated.View style={containerStyle}>
+      <View style={styles.wrapper}>
+        <Animated.View style={[styles.deleteBackground, animatedDeleteStyle]}>
+          <Feather name="trash-2" size={20} color="#fff" />
+        </Animated.View>
+        <GestureDetector gesture={pan}>
+          <Animated.View style={animatedItemStyle}>
+            {innerContent}
+          </Animated.View>
+        </GestureDetector>
+      </View>
+    </Animated.View>
+  );
+}
+
+function getCategoryColor(category: string): string {
+  const map: Record<string, string> = {
+    Urgent: Colors.light.coral,
+    Shopping: "#8B5CF6",
+    Travel: "#3B82F6",
+    Work: Colors.light.teal,
+    Personal: "#F59E0B",
+  };
+  return map[category] || Colors.light.slate;
+}
+
+const styles = StyleSheet.create({
+  wrapper: {
+    position: "relative",
+    marginHorizontal: 16,
+    marginBottom: 8,
+  },
+  deleteBackground: {
+    position: "absolute",
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: 80,
+    backgroundColor: Colors.light.danger,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  container: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.light.surface,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  checkButton: {
+    marginRight: 12,
+    zIndex: 10,
+  },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: Colors.light.slatePale,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  content: {
+    flex: 1,
+  },
+  text: {
+    fontSize: 15,
+    fontFamily: "Inter_500Medium",
+    color: Colors.light.textPrimary,
+    marginBottom: 4,
+  },
+  textCompleted: {
+    textDecorationLine: "line-through",
+    color: Colors.light.textMuted,
+  },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  categoryBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  categoryDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 5,
+  },
+  categoryText: {
+    fontSize: 11,
+    fontFamily: "Inter_500Medium",
+  },
+  webDeleteBtn: {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 4,
+  },
+});
