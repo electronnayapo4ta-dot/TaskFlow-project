@@ -13,7 +13,7 @@ import {
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Colors from "@/constants/colors";
+import { useTheme } from "@/lib/theme";
 
 interface AddTodoSheetProps {
   visible: boolean;
@@ -31,6 +31,7 @@ export default function AddTodoSheet({
   currentCategory,
 }: AddTodoSheetProps) {
   const insets = useSafeAreaInsets();
+  const { theme } = useTheme();
   const [text, setText] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(
     currentCategory === "All" ? "Personal" : currentCategory
@@ -65,26 +66,33 @@ export default function AddTodoSheet({
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.overlay}
       >
-        <Pressable style={styles.backdrop} onPress={handleClose} />
+        <Pressable style={[styles.backdrop, { backgroundColor: theme.backdropBg }]} onPress={handleClose} />
         <View
           style={[
             styles.sheet,
-            { paddingBottom: insets.bottom + 16 },
+            { backgroundColor: theme.surface, paddingBottom: insets.bottom + 16 },
           ]}
         >
-          <View style={styles.handle} />
+          <View style={[styles.handle, { backgroundColor: theme.slatePale }]} />
 
           <View style={styles.header}>
-            <Text style={styles.title}>New Task</Text>
+            <Text style={[styles.title, { color: theme.textPrimary }]}>New Task</Text>
             <Pressable onPress={handleClose} style={styles.closeBtn}>
-              <Feather name="x" size={22} color={Colors.light.textSecondary} />
+              <Feather name="x" size={22} color={theme.textSecondary} />
             </Pressable>
           </View>
 
           <TextInput
-            style={styles.input}
+            style={[
+              styles.input,
+              {
+                color: theme.textPrimary,
+                backgroundColor: theme.surfaceHover,
+                borderColor: theme.border,
+              },
+            ]}
             placeholder="What needs to be done?"
-            placeholderTextColor={Colors.light.textMuted}
+            placeholderTextColor={theme.textMuted}
             value={text}
             onChangeText={setText}
             autoFocus
@@ -93,7 +101,7 @@ export default function AddTodoSheet({
             testID="add-todo-input"
           />
 
-          <Text style={styles.sectionLabel}>Category</Text>
+          <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Category</Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -110,13 +118,15 @@ export default function AddTodoSheet({
                 }}
                 style={[
                   styles.catChip,
-                  selectedCategory === cat && styles.catChipActive,
+                  { backgroundColor: theme.surfaceHover, borderColor: theme.border },
+                  selectedCategory === cat && { backgroundColor: theme.teal, borderColor: theme.teal },
                 ]}
               >
                 <Text
                   style={[
                     styles.catChipText,
-                    selectedCategory === cat && styles.catChipTextActive,
+                    { color: theme.textSecondary },
+                    selectedCategory === cat && { color: "#fff" },
                   ]}
                 >
                   {cat}
@@ -129,7 +139,8 @@ export default function AddTodoSheet({
             onPress={handleAdd}
             style={({ pressed }) => [
               styles.addButton,
-              !text.trim() && styles.addButtonDisabled,
+              { backgroundColor: theme.teal },
+              !text.trim() && { backgroundColor: theme.slatePale },
               pressed && { opacity: 0.9 },
             ]}
             disabled={!text.trim()}
@@ -151,10 +162,8 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.35)",
   },
   sheet: {
-    backgroundColor: Colors.light.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 20,
@@ -164,7 +173,6 @@ const styles = StyleSheet.create({
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: Colors.light.slatePale,
     alignSelf: "center",
     marginBottom: 16,
   },
@@ -177,7 +185,6 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontFamily: "Inter_700Bold",
-    color: Colors.light.textPrimary,
   },
   closeBtn: {
     width: 36,
@@ -188,19 +195,15 @@ const styles = StyleSheet.create({
   input: {
     fontSize: 16,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textPrimary,
-    backgroundColor: Colors.light.surfaceHover,
     borderRadius: 14,
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderWidth: 1,
-    borderColor: Colors.light.border,
     marginBottom: 20,
   },
   sectionLabel: {
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.textSecondary,
     marginBottom: 10,
     textTransform: "uppercase",
     letterSpacing: 0.5,
@@ -212,34 +215,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 18,
-    backgroundColor: Colors.light.surfaceHover,
     borderWidth: 1,
-    borderColor: Colors.light.border,
     marginRight: 8,
-  },
-  catChipActive: {
-    backgroundColor: Colors.light.teal,
-    borderColor: Colors.light.teal,
   },
   catChipText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.textSecondary,
-  },
-  catChipTextActive: {
-    color: "#fff",
   },
   addButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.light.teal,
     borderRadius: 14,
     paddingVertical: 15,
     gap: 8,
-  },
-  addButtonDisabled: {
-    backgroundColor: Colors.light.slatePale,
   },
   addButtonText: {
     fontSize: 16,

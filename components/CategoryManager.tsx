@@ -13,7 +13,7 @@ import {
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Colors from "@/constants/colors";
+import { useTheme } from "@/lib/theme";
 
 interface CategoryManagerProps {
   visible: boolean;
@@ -33,6 +33,7 @@ export default function CategoryManager({
   onDeleteCategory,
 }: CategoryManagerProps) {
   const insets = useSafeAreaInsets();
+  const { theme } = useTheme();
   const [newCategoryName, setNewCategoryName] = useState("");
   const [editingCategory, setEditingCategory] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
@@ -94,12 +95,30 @@ export default function CategoryManager({
     );
   };
 
+  const getCategoryColor = (category: string): string => {
+    const map: Record<string, string> = {
+      Urgent: "#F97066",
+      Shopping: "#8B5CF6",
+      Travel: "#3B82F6",
+      Work: "#0D9488",
+      Personal: "#F59E0B",
+    };
+    return map[category] || theme.slate;
+  };
+
   const renderCategoryItem = ({ item: cat }: { item: string }) => {
     if (editingCategory === cat) {
       return (
-        <View style={styles.editRow}>
+        <View style={[styles.editRow, { borderBottomColor: theme.borderLight }]}>
           <TextInput
-            style={styles.editInput}
+            style={[
+              styles.editInput,
+              {
+                color: theme.textPrimary,
+                backgroundColor: theme.surfaceHover,
+                borderColor: theme.teal,
+              },
+            ]}
             value={editText}
             onChangeText={setEditText}
             autoFocus
@@ -107,43 +126,32 @@ export default function CategoryManager({
             returnKeyType="done"
           />
           <Pressable onPress={handleSaveEdit} style={styles.iconBtn}>
-            <Feather name="check" size={18} color={Colors.light.teal} />
+            <Feather name="check" size={18} color={theme.teal} />
           </Pressable>
           <Pressable
             onPress={() => setEditingCategory(null)}
             style={styles.iconBtn}
           >
-            <Feather
-              name="x"
-              size={18}
-              color={Colors.light.textSecondary}
-            />
+            <Feather name="x" size={18} color={theme.textSecondary} />
           </Pressable>
         </View>
       );
     }
 
     return (
-      <View style={styles.catRow}>
+      <View style={[styles.catRow, { borderBottomColor: theme.borderLight }]}>
         <View style={styles.catInfo}>
           <View
-            style={[
-              styles.dot,
-              { backgroundColor: getCategoryColor(cat) },
-            ]}
+            style={[styles.dot, { backgroundColor: getCategoryColor(cat) }]}
           />
-          <Text style={styles.catName}>{cat}</Text>
+          <Text style={[styles.catName, { color: theme.textPrimary }]}>{cat}</Text>
         </View>
         <View style={styles.catActions}>
           <Pressable onPress={() => handleEdit(cat)} style={styles.iconBtn}>
-            <Feather
-              name="edit-2"
-              size={16}
-              color={Colors.light.textMuted}
-            />
+            <Feather name="edit-2" size={16} color={theme.textMuted} />
           </Pressable>
           <Pressable onPress={() => handleDelete(cat)} style={styles.iconBtn}>
-            <Feather name="trash-2" size={16} color={Colors.light.coral} />
+            <Feather name="trash-2" size={16} color={theme.coral} />
           </Pressable>
         </View>
       </View>
@@ -158,23 +166,33 @@ export default function CategoryManager({
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
+        <Pressable style={[styles.backdrop, { backgroundColor: theme.backdropBg }]} onPress={onClose} />
         <View
-          style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}
+          style={[
+            styles.sheet,
+            { backgroundColor: theme.surface, paddingBottom: insets.bottom + 16 },
+          ]}
         >
-          <View style={styles.handle} />
+          <View style={[styles.handle, { backgroundColor: theme.slatePale }]} />
           <View style={styles.header}>
-            <Text style={styles.title}>Manage Categories</Text>
+            <Text style={[styles.title, { color: theme.textPrimary }]}>Manage Categories</Text>
             <Pressable onPress={onClose} style={styles.closeBtn}>
-              <Feather name="x" size={22} color={Colors.light.textSecondary} />
+              <Feather name="x" size={22} color={theme.textSecondary} />
             </Pressable>
           </View>
 
           <View style={styles.addRow}>
             <TextInput
-              style={styles.addInput}
+              style={[
+                styles.addInput,
+                {
+                  color: theme.textPrimary,
+                  backgroundColor: theme.surfaceHover,
+                  borderColor: theme.border,
+                },
+              ]}
               placeholder="New category..."
-              placeholderTextColor={Colors.light.textMuted}
+              placeholderTextColor={theme.textMuted}
               value={newCategoryName}
               onChangeText={setNewCategoryName}
               returnKeyType="done"
@@ -185,7 +203,8 @@ export default function CategoryManager({
               onPress={handleAdd}
               style={[
                 styles.addBtn,
-                !newCategoryName.trim() && styles.addBtnDisabled,
+                { backgroundColor: theme.teal },
+                !newCategoryName.trim() && { backgroundColor: theme.slatePale },
               ]}
               disabled={!newCategoryName.trim()}
               testID="add-category-btn"
@@ -208,17 +227,6 @@ export default function CategoryManager({
   );
 }
 
-function getCategoryColor(category: string): string {
-  const map: Record<string, string> = {
-    Urgent: Colors.light.coral,
-    Shopping: "#8B5CF6",
-    Travel: "#3B82F6",
-    Work: Colors.light.teal,
-    Personal: "#F59E0B",
-  };
-  return map[category] || Colors.light.slate;
-}
-
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
@@ -226,10 +234,8 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.35)",
   },
   sheet: {
-    backgroundColor: Colors.light.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 20,
@@ -240,7 +246,6 @@ const styles = StyleSheet.create({
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: Colors.light.slatePale,
     alignSelf: "center",
     marginBottom: 16,
   },
@@ -253,7 +258,6 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontFamily: "Inter_700Bold",
-    color: Colors.light.textPrimary,
   },
   closeBtn: {
     width: 36,
@@ -271,24 +275,17 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textPrimary,
-    backgroundColor: Colors.light.surfaceHover,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderWidth: 1,
-    borderColor: Colors.light.border,
   },
   addBtn: {
     width: 44,
     height: 44,
     borderRadius: 12,
-    backgroundColor: Colors.light.teal,
     alignItems: "center",
     justifyContent: "center",
-  },
-  addBtnDisabled: {
-    backgroundColor: Colors.light.slatePale,
   },
   list: {
     flex: 1,
@@ -299,7 +296,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.light.borderLight,
   },
   catInfo: {
     flexDirection: "row",
@@ -315,7 +311,6 @@ const styles = StyleSheet.create({
   catName: {
     fontSize: 15,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.textPrimary,
   },
   catActions: {
     flexDirection: "row",
@@ -332,19 +327,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.light.borderLight,
     gap: 4,
   },
   editInput: {
     flex: 1,
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textPrimary,
-    backgroundColor: Colors.light.surfaceHover,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderWidth: 1,
-    borderColor: Colors.light.teal,
   },
 });

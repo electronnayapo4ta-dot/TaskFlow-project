@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
   View,
   Text,
+  TextInput,
   FlatList,
   Pressable,
   StyleSheet,
@@ -14,7 +15,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
-import Colors from "@/constants/colors";
+import { useTheme } from "@/lib/theme";
 import TodoItem from "@/components/TodoItem";
 import CategoryChip from "@/components/CategoryChip";
 import AddTodoSheet from "@/components/AddTodoSheet";
@@ -30,6 +31,7 @@ import {
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
+  const { theme, isDark, toggleTheme } = useTheme();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
@@ -39,6 +41,8 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [showAddSheet, setShowAddSheet] = useState(false);
   const [showCategoryManager, setShowCategoryManager] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchActive, setSearchActive] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -53,24 +57,38 @@ export default function HomeScreen() {
   }, []);
 
   const filteredTodos = useMemo(() => {
-    const filtered =
+    let filtered =
       currentCategory === "All"
         ? todos
         : todos.filter((t) => t.category === currentCategory);
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      filtered = filtered.filter(
+        (t) =>
+          t.text.toLowerCase().includes(q) ||
+          t.category.toLowerCase().includes(q)
+      );
+    }
+
     return filtered.sort((a, b) => {
       if (a.status === "Completed" && b.status !== "Completed") return 1;
       if (a.status !== "Completed" && b.status === "Completed") return -1;
       return b.createdAt - a.createdAt;
     });
-  }, [todos, currentCategory]);
+  }, [todos, currentCategory, searchQuery]);
 
   const stats = useMemo(() => {
-    const total = filteredTodos.length;
-    const completed = filteredTodos.filter(
+    const categoryFiltered =
+      currentCategory === "All"
+        ? todos
+        : todos.filter((t) => t.category === currentCategory);
+    const total = categoryFiltered.length;
+    const completed = categoryFiltered.filter(
       (t) => t.status === "Completed"
     ).length;
     return { total, completed, pending: total - completed };
-  }, [filteredTodos]);
+  }, [todos, currentCategory]);
 
   const handleAddTodo = useCallback(
     (text: string, category: string) => {
@@ -185,27 +203,44 @@ export default function HomeScreen() {
 
   const renderItem = useCallback(
     ({ item }: { item: TodoItemType }) => (
-      <TodoItem item={item} onToggle={handleToggle} onDelete={handleDelete} />
+      <TodoItem
+        item={item}
+        onToggle={handleToggle}
+        onDelete={handleDelete}
+        highlightText={searchQuery.trim()}
+      />
     ),
-    [handleToggle, handleDelete]
+    [handleToggle, handleDelete, searchQuery]
   );
 
   const keyExtractor = useCallback((item: TodoItemType) => item.id, []);
 
+  const handleOpenSearch = () => {
+    if (Platform.OS !== "web") {
+      Haptics.selectionAsync();
+    }
+    setSearchActive(true);
+  };
+
+  const handleCloseSearch = () => {
+    setSearchQuery("");
+    setSearchActive(false);
+  };
+
   if (loading) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={Colors.light.teal} />
+      <View style={[styles.loadingContainer, { backgroundColor: theme.background }]}>
+        <ActivityIndicator size="large" color={theme.teal} />
       </View>
     );
   }
 
   return (
-    <View style={styles.screen}>
-      <StatusBar style="dark" />
+    <View style={[styles.screen, { backgroundColor: theme.background }]}>
+      <StatusBar style={theme.statusBarStyle} />
 
       <LinearGradient
-        colors={["#E0F2F1", "#F0FDFA", Colors.light.background]}
+        colors={theme.headerGradient}
         style={[
           styles.headerGradient,
           {
@@ -215,9 +250,11 @@ export default function HomeScreen() {
         ]}
       >
         <View style={styles.headerRow}>
-          <View>
-            <Text style={styles.greeting}>TaskFlow</Text>
-            <Text style={styles.statsText}>
+          <View style={styles.headerTitleArea}>
+            <Text style={[styles.greeting, { color: theme.textPrimary }]}>
+              TaskFlow
+            </Text>
+            <Text style={[styles.statsText, { color: theme.textSecondary }]}>
               {stats.total === 0
                 ? "No tasks yet"
                 : `${stats.pending} pending \u00B7 ${stats.completed} done`}
@@ -225,33 +262,53 @@ export default function HomeScreen() {
           </View>
           <View style={styles.headerActions}>
             <Pressable
+              onPress={handleOpenSearch}
+              style={[styles.headerBtn, { backgroundColor: theme.headerBtnBg }]}
+              testID="search-btn"
+            >
+              <Feather name="search" size={20} color={theme.teal} />
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                if (Platform.OS !== "web") {
+                  Haptics.selectionAsync();
+                }
+                toggleTheme();
+              }}
+              style={[styles.headerBtn, { backgroundColor: theme.headerBtnBg }]}
+              testID="theme-toggle-btn"
+            >
+              <Feather
+                name={isDark ? "sun" : "moon"}
+                size={20}
+                color={theme.teal}
+              />
+            </Pressable>
+            <Pressable
               onPress={() => setShowCategoryManager(true)}
-              style={styles.headerBtn}
+              style={[styles.headerBtn, { backgroundColor: theme.headerBtnBg }]}
               testID="manage-categories-btn"
             >
-              <Feather name="folder" size={20} color={Colors.light.teal} />
+              <Feather name="folder" size={20} color={theme.teal} />
             </Pressable>
             <Pressable
               onPress={handleClearAll}
-              style={styles.headerBtn}
+              style={[styles.headerBtn, { backgroundColor: theme.headerBtnBg }]}
               testID="clear-all-btn"
             >
-              <Feather
-                name="trash"
-                size={20}
-                color={Colors.light.textMuted}
-              />
+              <Feather name="trash" size={20} color={theme.textMuted} />
             </Pressable>
           </View>
         </View>
 
-        {stats.total > 0 && (
+        {stats.total > 0 && !searchActive && (
           <View style={styles.progressContainer}>
-            <View style={styles.progressTrack}>
+            <View style={[styles.progressTrack, { backgroundColor: theme.progressTrackBg }]}>
               <View
                 style={[
                   styles.progressFill,
                   {
+                    backgroundColor: theme.teal,
                     width: `${
                       stats.total > 0
                         ? (stats.completed / stats.total) * 100
@@ -263,24 +320,67 @@ export default function HomeScreen() {
             </View>
           </View>
         )}
+
+        {searchActive && (
+          <View
+            style={[
+              styles.searchBar,
+              { backgroundColor: theme.searchBg, borderColor: theme.border },
+            ]}
+          >
+            <Feather name="search" size={18} color={theme.textMuted} />
+            <TextInput
+              style={[styles.searchInput, { color: theme.textPrimary }]}
+              placeholder="Search tasks..."
+              placeholderTextColor={theme.textMuted}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              autoFocus
+              returnKeyType="search"
+              testID="search-input"
+            />
+            {!!searchQuery && (
+              <Pressable onPress={() => setSearchQuery("")}>
+                <Feather name="x-circle" size={18} color={theme.textMuted} />
+              </Pressable>
+            )}
+            <Pressable onPress={handleCloseSearch} style={styles.searchCloseBtn}>
+              <Text style={[styles.searchCloseText, { color: theme.teal }]}>
+                Cancel
+              </Text>
+            </Pressable>
+          </View>
+        )}
       </LinearGradient>
 
-      <View style={styles.filterSection}>
-        <FlatList
-          data={["All", ...categories]}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyExtractor={(item) => item}
-          contentContainerStyle={styles.filterList}
-          renderItem={({ item }) => (
-            <CategoryChip
-              label={item}
-              isActive={currentCategory === item}
-              onPress={() => setCurrentCategory(item)}
-            />
-          )}
-        />
-      </View>
+      {!searchActive && (
+        <View style={styles.filterSection}>
+          <FlatList
+            data={["All", ...categories]}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyExtractor={(item) => item}
+            contentContainerStyle={styles.filterList}
+            renderItem={({ item }) => (
+              <CategoryChip
+                label={item}
+                isActive={currentCategory === item}
+                onPress={() => setCurrentCategory(item)}
+              />
+            )}
+          />
+        </View>
+      )}
+
+      {searchActive && searchQuery.trim() !== "" && (
+        <View style={styles.searchResultsHeader}>
+          <Text style={[styles.searchResultsText, { color: theme.textSecondary }]}>
+            {filteredTodos.length === 0
+              ? "No results found"
+              : `${filteredTodos.length} result${filteredTodos.length === 1 ? "" : "s"}`}
+          </Text>
+        </View>
+      )}
 
       <FlatList
         data={filteredTodos}
@@ -288,24 +388,33 @@ export default function HomeScreen() {
         renderItem={renderItem}
         contentContainerStyle={[
           styles.listContent,
-          { paddingBottom: (Platform.OS !== "web" ? insets.bottom : 0) + webBottomInset + 90 },
+          {
+            paddingBottom:
+              (Platform.OS !== "web" ? insets.bottom : 0) +
+              webBottomInset +
+              90,
+          },
         ]}
         showsVerticalScrollIndicator={false}
         scrollEnabled={filteredTodos.length > 0}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Feather
-              name="check-circle"
+              name={searchActive ? "search" : "check-circle"}
               size={48}
-              color={Colors.light.slatePale}
+              color={theme.slatePale}
             />
-            <Text style={styles.emptyTitle}>
-              {currentCategory === "All"
+            <Text style={[styles.emptyTitle, { color: theme.textSecondary }]}>
+              {searchActive
+                ? "No matches"
+                : currentCategory === "All"
                 ? "All clear!"
                 : `No ${currentCategory} tasks`}
             </Text>
-            <Text style={styles.emptySubtitle}>
-              Tap the + button to add a new task
+            <Text style={[styles.emptySubtitle, { color: theme.textMuted }]}>
+              {searchActive
+                ? "Try a different search term"
+                : "Tap the + button to add a new task"}
             </Text>
           </View>
         }
@@ -315,7 +424,10 @@ export default function HomeScreen() {
         style={[
           styles.fabContainer,
           {
-            bottom: (Platform.OS !== "web" ? insets.bottom : 0) + webBottomInset + 24,
+            bottom:
+              (Platform.OS !== "web" ? insets.bottom : 0) +
+              webBottomInset +
+              24,
           },
         ]}
       >
@@ -328,6 +440,7 @@ export default function HomeScreen() {
           }}
           style={({ pressed }) => [
             styles.fab,
+            { backgroundColor: theme.teal, shadowColor: theme.teal },
             pressed && { transform: [{ scale: 0.94 }] },
           ]}
           testID="add-todo-fab"
@@ -359,13 +472,11 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Colors.light.background,
   },
   loadingContainer: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.light.background,
   },
   headerGradient: {
     paddingHorizontal: 20,
@@ -376,48 +487,81 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     justifyContent: "space-between",
   },
+  headerTitleArea: {
+    flex: 1,
+    marginRight: 8,
+  },
   greeting: {
     fontSize: 28,
     fontFamily: "Inter_700Bold",
-    color: Colors.light.textPrimary,
     marginBottom: 4,
   },
   statsText: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
   },
   headerActions: {
     flexDirection: "row",
     gap: 4,
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+    maxWidth: 180,
   },
   headerBtn: {
-    width: 40,
-    height: 40,
+    width: 38,
+    height: 38,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 12,
-    backgroundColor: "rgba(13,148,136,0.08)",
   },
   progressContainer: {
     marginTop: 14,
   },
   progressTrack: {
     height: 5,
-    backgroundColor: "rgba(13,148,136,0.12)",
     borderRadius: 3,
     overflow: "hidden",
   },
   progressFill: {
     height: "100%",
-    backgroundColor: Colors.light.teal,
     borderRadius: 3,
+  },
+  searchBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 14,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderWidth: 1,
+    gap: 8,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    paddingVertical: 0,
+  },
+  searchCloseBtn: {
+    marginLeft: 4,
+  },
+  searchCloseText: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
   },
   filterSection: {
     paddingVertical: 8,
   },
   filterList: {
     paddingHorizontal: 16,
+  },
+  searchResultsHeader: {
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+  },
+  searchResultsText: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
   },
   listContent: {
     paddingTop: 4,
@@ -431,12 +575,10 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 18,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.textSecondary,
   },
   emptySubtitle: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textMuted,
   },
   fabContainer: {
     position: "absolute",
@@ -446,10 +588,8 @@ const styles = StyleSheet.create({
     width: 58,
     height: 58,
     borderRadius: 29,
-    backgroundColor: Colors.light.teal,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: Colors.light.teal,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.35,
     shadowRadius: 8,

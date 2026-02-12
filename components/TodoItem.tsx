@@ -16,18 +16,20 @@ import Animated, {
   runOnJS,
 } from "react-native-reanimated";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Colors from "@/constants/colors";
+import { useTheme } from "@/lib/theme";
 import type { TodoItem as TodoItemType } from "@/lib/storage";
 
 interface TodoItemProps {
   item: TodoItemType;
   onToggle: (id: string) => void;
   onDelete: (id: string) => void;
+  highlightText?: string;
 }
 
 const SWIPE_THRESHOLD = -80;
 
-export default function TodoItem({ item, onToggle, onDelete }: TodoItemProps) {
+export default function TodoItem({ item, onToggle, onDelete, highlightText }: TodoItemProps) {
+  const { theme } = useTheme();
   const isCompleted = item.status === "Completed";
   const translateX = useSharedValue(0);
   const itemHeight = useSharedValue(64);
@@ -86,8 +88,45 @@ export default function TodoItem({ item, onToggle, onDelete }: TodoItemProps) {
 
   const categoryColor = getCategoryColor(item.category);
 
+  const renderText = () => {
+    if (!highlightText || !highlightText.trim()) {
+      return (
+        <Text
+          style={[
+            { fontSize: 15, fontFamily: "Inter_500Medium", color: theme.textPrimary, marginBottom: 4 },
+            isCompleted && { textDecorationLine: "line-through" as const, color: theme.textMuted },
+          ]}
+          numberOfLines={1}
+        >
+          {item.text}
+        </Text>
+      );
+    }
+
+    const parts = item.text.split(new RegExp(`(${highlightText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'));
+    return (
+      <Text
+        style={[
+          { fontSize: 15, fontFamily: "Inter_500Medium", color: theme.textPrimary, marginBottom: 4 },
+          isCompleted && { textDecorationLine: "line-through" as const, color: theme.textMuted },
+        ]}
+        numberOfLines={1}
+      >
+        {parts.map((part, i) =>
+          part.toLowerCase() === highlightText.toLowerCase() ? (
+            <Text key={i} style={{ backgroundColor: theme.teal + "30", color: theme.teal }}>
+              {part}
+            </Text>
+          ) : (
+            <Text key={i}>{part}</Text>
+          )
+        )}
+      </Text>
+    );
+  };
+
   const innerContent = (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.surface, borderColor: theme.border }]}>
       <Pressable
         onPress={handleTogglePress}
         style={styles.checkButton}
@@ -96,9 +135,10 @@ export default function TodoItem({ item, onToggle, onDelete }: TodoItemProps) {
         <View
           style={[
             styles.checkbox,
+            { borderColor: theme.slatePale },
             isCompleted && {
-              backgroundColor: Colors.light.teal,
-              borderColor: Colors.light.teal,
+              backgroundColor: theme.teal,
+              borderColor: theme.teal,
             },
           ]}
         >
@@ -108,19 +148,8 @@ export default function TodoItem({ item, onToggle, onDelete }: TodoItemProps) {
         </View>
       </Pressable>
 
-      <Pressable
-        onPress={handleTogglePress}
-        style={styles.content}
-      >
-        <Text
-          style={[
-            styles.text,
-            isCompleted && styles.textCompleted,
-          ]}
-          numberOfLines={1}
-        >
-          {item.text}
-        </Text>
+      <Pressable onPress={handleTogglePress} style={styles.content}>
+        {renderText()}
         <View style={styles.metaRow}>
           <View
             style={[
@@ -129,14 +158,9 @@ export default function TodoItem({ item, onToggle, onDelete }: TodoItemProps) {
             ]}
           >
             <View
-              style={[
-                styles.categoryDot,
-                { backgroundColor: categoryColor },
-              ]}
+              style={[styles.categoryDot, { backgroundColor: categoryColor }]}
             />
-            <Text
-              style={[styles.categoryText, { color: categoryColor }]}
-            >
+            <Text style={[styles.categoryText, { color: categoryColor }]}>
               {item.category}
             </Text>
           </View>
@@ -145,13 +169,11 @@ export default function TodoItem({ item, onToggle, onDelete }: TodoItemProps) {
 
       {Platform.OS === "web" && (
         <Pressable
-          onPress={() => {
-            onDelete(item.id);
-          }}
+          onPress={() => onDelete(item.id)}
           style={styles.webDeleteBtn}
           testID={`todo-delete-${item.id}`}
         >
-          <Feather name="x" size={16} color={Colors.light.textMuted} />
+          <Feather name="x" size={16} color={theme.textMuted} />
         </Pressable>
       )}
     </View>
@@ -183,13 +205,13 @@ export default function TodoItem({ item, onToggle, onDelete }: TodoItemProps) {
 
 function getCategoryColor(category: string): string {
   const map: Record<string, string> = {
-    Urgent: Colors.light.coral,
+    Urgent: "#F97066",
     Shopping: "#8B5CF6",
     Travel: "#3B82F6",
-    Work: Colors.light.teal,
+    Work: "#0D9488",
     Personal: "#F59E0B",
   };
-  return map[category] || Colors.light.slate;
+  return map[category] || "#64748B";
 }
 
 const styles = StyleSheet.create({
@@ -204,7 +226,7 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     width: 80,
-    backgroundColor: Colors.light.danger,
+    backgroundColor: "#EF4444",
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
@@ -212,12 +234,10 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.light.surface,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 14,
     borderWidth: 1,
-    borderColor: Colors.light.border,
   },
   checkButton: {
     marginRight: 12,
@@ -228,22 +248,11 @@ const styles = StyleSheet.create({
     height: 24,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: Colors.light.slatePale,
     alignItems: "center",
     justifyContent: "center",
   },
   content: {
     flex: 1,
-  },
-  text: {
-    fontSize: 15,
-    fontFamily: "Inter_500Medium",
-    color: Colors.light.textPrimary,
-    marginBottom: 4,
-  },
-  textCompleted: {
-    textDecorationLine: "line-through",
-    color: Colors.light.textMuted,
   },
   metaRow: {
     flexDirection: "row",
