@@ -6,6 +6,7 @@ const CATEGORIES_KEY = "@taskflow_categories";
 export interface TodoItem {
   id: string;
   text: string;
+  description?: string;
   status: "Pending" | "Completed";
   category: string;
   createdAt: number;

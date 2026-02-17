@@ -39,3 +39,14 @@ yarn-error.*
 .vercel
 
 .env
+
+# Android / Kotlin / Java
+*.iml
+.gradle/
+local.properties
+.idea/
+captures/
+build/
+app/build/
+*.apk
+*.aab

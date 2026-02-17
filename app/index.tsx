@@ -19,6 +19,7 @@ import { useTheme } from "@/lib/theme";
 import TodoItem from "@/components/TodoItem";
 import CategoryChip from "@/components/CategoryChip";
 import AddTodoSheet from "@/components/AddTodoSheet";
+import EditTodoSheet from "@/components/EditTodoSheet";
 import CategoryManager from "@/components/CategoryManager";
 import {
   loadTodos,
@@ -40,6 +41,8 @@ export default function HomeScreen() {
   const [currentCategory, setCurrentCategory] = useState("All");
   const [loading, setLoading] = useState(true);
   const [showAddSheet, setShowAddSheet] = useState(false);
+  const [showEditSheet, setShowEditSheet] = useState(false);
+  const [editingItem, setEditingItem] = useState<TodoItemType | null>(null);
   const [showCategoryManager, setShowCategoryManager] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchActive, setSearchActive] = useState(false);
@@ -91,10 +94,11 @@ export default function HomeScreen() {
   }, [todos, currentCategory]);
 
   const handleAddTodo = useCallback(
-    (text: string, category: string) => {
+    (text: string, description: string, category: string) => {
       const newTodo: TodoItemType = {
         id: generateId(),
         text,
+        description: description.trim() || undefined,
         status: "Pending",
         category,
         createdAt: Date.now(),
@@ -129,6 +133,30 @@ export default function HomeScreen() {
       const updated = todos.filter((t) => t.id !== id);
       setTodos(updated);
       saveTodos(updated);
+    },
+    [todos]
+  );
+
+  const handleEditTodo = useCallback(
+    (id: string) => {
+      const item = todos.find((t) => t.id === id);
+      if (item) {
+        setEditingItem(item);
+        setShowEditSheet(true);
+      }
+    },
+    [todos]
+  );
+
+  const handleSaveEdit = useCallback(
+    (id: string, text: string, description: string, category: string) => {
+      const updated = todos.map((t) =>
+        t.id === id ? { ...t, text, description: description.trim() || undefined, category } : t
+      );
+      setTodos(updated);
+      saveTodos(updated);
+      setShowEditSheet(false);
+      setEditingItem(null);
     },
     [todos]
   );
@@ -207,10 +235,11 @@ export default function HomeScreen() {
         item={item}
         onToggle={handleToggle}
         onDelete={handleDelete}
+        onEdit={handleEditTodo}
         highlightText={searchQuery.trim()}
       />
     ),
-    [handleToggle, handleDelete, searchQuery]
+    [handleToggle, handleDelete, handleEditTodo, searchQuery]
   );
 
   const keyExtractor = useCallback((item: TodoItemType) => item.id, []);
@@ -455,6 +484,14 @@ export default function HomeScreen() {
         onAdd={handleAddTodo}
         categories={categories}
         currentCategory={currentCategory}
+      />
+
+      <EditTodoSheet
+        visible={showEditSheet}
+        onClose={() => setShowEditSheet(false)}
+        onSave={handleSaveEdit}
+        categories={categories}
+        item={editingItem}
       />
 
       <CategoryManager

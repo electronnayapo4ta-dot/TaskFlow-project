@@ -23,12 +23,13 @@ interface TodoItemProps {
   item: TodoItemType;
   onToggle: (id: string) => void;
   onDelete: (id: string) => void;
+  onEdit: (id: string) => void;
   highlightText?: string;
 }
 
 const SWIPE_THRESHOLD = -80;
 
-export default function TodoItem({ item, onToggle, onDelete, highlightText }: TodoItemProps) {
+export default function TodoItem({ item, onToggle, onDelete, onEdit, highlightText }: TodoItemProps) {
   const { theme } = useTheme();
   const isCompleted = item.status === "Completed";
   const translateX = useSharedValue(0);
@@ -54,6 +55,13 @@ export default function TodoItem({ item, onToggle, onDelete, highlightText }: To
   const handleTogglePress = () => {
     triggerHaptic();
     onToggle(item.id);
+  };
+
+  const handleEditPress = () => {
+    if (Platform.OS !== "web") {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+    onEdit(item.id);
   };
 
   const pan = Gesture.Pan()
@@ -91,6 +99,34 @@ export default function TodoItem({ item, onToggle, onDelete, highlightText }: To
   const renderText = () => {
     if (!highlightText || !highlightText.trim()) {
       return (
+        <>
+          <Text
+            style={[
+              { fontSize: 15, fontFamily: "Inter_500Medium", color: theme.textPrimary, marginBottom: 4 },
+              isCompleted && { textDecorationLine: "line-through" as const, color: theme.textMuted },
+            ]}
+            numberOfLines={1}
+          >
+            {item.text}
+          </Text>
+          {item.description && (
+            <Text
+              style={[
+                { fontSize: 13, fontFamily: "Inter_400Regular", color: theme.textSecondary, marginBottom: 4 },
+                isCompleted && { textDecorationLine: "line-through" as const, color: theme.textMuted },
+              ]}
+              numberOfLines={2}
+            >
+              {item.description}
+            </Text>
+          )}
+        </>
+      );
+    }
+
+    const parts = item.text.split(new RegExp(`(${highlightText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'));
+    return (
+      <>
         <Text
           style={[
             { fontSize: 15, fontFamily: "Inter_500Medium", color: theme.textPrimary, marginBottom: 4 },
@@ -98,30 +134,28 @@ export default function TodoItem({ item, onToggle, onDelete, highlightText }: To
           ]}
           numberOfLines={1}
         >
-          {item.text}
+          {parts.map((part, i) =>
+            part.toLowerCase() === highlightText.toLowerCase() ? (
+              <Text key={i} style={{ backgroundColor: theme.teal + "30", color: theme.teal }}>
+                {part}
+              </Text>
+            ) : (
+              <Text key={i}>{part}</Text>
+            )
+          )}
         </Text>
-      );
-    }
-
-    const parts = item.text.split(new RegExp(`(${highlightText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'));
-    return (
-      <Text
-        style={[
-          { fontSize: 15, fontFamily: "Inter_500Medium", color: theme.textPrimary, marginBottom: 4 },
-          isCompleted && { textDecorationLine: "line-through" as const, color: theme.textMuted },
-        ]}
-        numberOfLines={1}
-      >
-        {parts.map((part, i) =>
-          part.toLowerCase() === highlightText.toLowerCase() ? (
-            <Text key={i} style={{ backgroundColor: theme.teal + "30", color: theme.teal }}>
-              {part}
-            </Text>
-          ) : (
-            <Text key={i}>{part}</Text>
-          )
+        {item.description && (
+          <Text
+            style={[
+              { fontSize: 13, fontFamily: "Inter_400Regular", color: theme.textSecondary, marginBottom: 4 },
+              isCompleted && { textDecorationLine: "line-through" as const, color: theme.textMuted },
+            ]}
+            numberOfLines={2}
+          >
+            {item.description}
+          </Text>
         )}
-      </Text>
+      </>
     );
   };
 
@@ -165,6 +199,22 @@ export default function TodoItem({ item, onToggle, onDelete, highlightText }: To
             </Text>
           </View>
         </View>
+      </Pressable>
+
+      <Pressable
+        onPress={handleEditPress}
+        style={styles.editBtn}
+        testID={`todo-edit-${item.id}`}
+      >
+        <Feather name="edit-2" size={16} color={theme.textMuted} />
+      </Pressable>
+
+      <Pressable
+        onPress={() => onDelete(item.id)}
+        style={styles.deleteBtn}
+        testID={`todo-delete-${item.id}`}
+      >
+        <Feather name="x" size={16} color={theme.textMuted} />
       </Pressable>
 
       {Platform.OS === "web" && (
@@ -275,11 +325,25 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: "Inter_500Medium",
   },
-  webDeleteBtn: {
+  editBtn: {
     width: 32,
     height: 32,
     alignItems: "center",
     justifyContent: "center",
     marginLeft: 4,
+  },
+  deleteBtn: {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 2,
+  },
+  webDeleteBtn: {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 2,
   },
 });

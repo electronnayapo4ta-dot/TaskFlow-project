@@ -18,7 +18,7 @@ import { useTheme } from "@/lib/theme";
 interface AddTodoSheetProps {
   visible: boolean;
   onClose: () => void;
-  onAdd: (text: string, category: string) => void;
+  onAdd: (text: string, description: string, category: string) => void;
   categories: string[];
   currentCategory: string;
 }
@@ -33,6 +33,7 @@ export default function AddTodoSheet({
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const [text, setText] = useState("");
+  const [description, setDescription] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(
     currentCategory === "All" ? "Personal" : currentCategory
   );
@@ -42,8 +43,9 @@ export default function AddTodoSheet({
     if (Platform.OS !== "web") {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
-    onAdd(text.trim(), selectedCategory);
+    onAdd(text.trim(), description.trim(), selectedCategory);
     setText("");
+    setDescription("");
     setSelectedCategory(
       currentCategory === "All" ? "Personal" : currentCategory
     );
@@ -52,6 +54,7 @@ export default function AddTodoSheet({
 
   const handleClose = () => {
     setText("");
+    setDescription("");
     onClose();
   };
 
@@ -96,9 +99,31 @@ export default function AddTodoSheet({
             value={text}
             onChangeText={setText}
             autoFocus
-            returnKeyType="done"
+            returnKeyType="next"
             onSubmitEditing={handleAdd}
             testID="add-todo-input"
+          />
+
+          <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Description (optional)</Text>
+          <TextInput
+            style={[
+              styles.descriptionInput,
+              {
+                color: theme.textPrimary,
+                backgroundColor: theme.surfaceHover,
+                borderColor: theme.border,
+              },
+            ]}
+            placeholder="Add more details..."
+            placeholderTextColor={theme.textMuted}
+            value={description}
+            onChangeText={setDescription}
+            multiline
+            numberOfLines={3}
+            textAlignVertical="top"
+            returnKeyType="done"
+            onSubmitEditing={handleAdd}
+            testID="add-todo-description"
           />
 
           <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Category</Text>
@@ -200,6 +225,16 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderWidth: 1,
     marginBottom: 20,
+  },
+  descriptionInput: {
+    fontSize: 16,
+    fontFamily: "Inter_400Regular",
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderWidth: 1,
+    marginBottom: 20,
+    height: 80,
   },
   sectionLabel: {
     fontSize: 13,
