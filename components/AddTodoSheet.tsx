@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -14,6 +14,12 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/lib/theme";
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  runOnJS,
+} from "react-native-reanimated";
+import { GestureDetector, Gesture, GestureHandlerRootView } from "react-native-gesture-handler";
 
 interface AddTodoSheetProps {
   visible: boolean;
@@ -38,6 +44,15 @@ export default function AddTodoSheet({
     currentCategory === "All" ? "Personal" : currentCategory
   );
 
+  const translateY = useSharedValue(0);
+  const context = useSharedValue({ y: 0 });
+
+  useEffect(() => {
+    if (visible) {
+      translateY.value = 0;
+    }
+  }, [visible]);
+
   const handleAdd = () => {
     if (!text.trim()) return;
     if (Platform.OS !== "web") {
@@ -58,6 +73,25 @@ export default function AddTodoSheet({
     onClose();
   };
 
+  const panGesture = Gesture.Pan()
+    .onStart(() => {
+      context.value = { y: translateY.value };
+    })
+    .onUpdate((event) => {
+      translateY.value = event.translationY + context.value.y;
+    })
+    .onEnd((event) => {
+      if (event.translationY > 150) {
+        runOnJS(handleClose)();
+      }
+    });
+
+  const animatedStyle = useAnimatedStyle(() => {
+    return {
+      transform: [{ translateY: translateY.value }],
+    };
+  });
+
   return (
     <Modal
       visible={visible}
@@ -65,128 +99,139 @@ export default function AddTodoSheet({
       transparent
       onRequestClose={handleClose}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.overlay}
-      >
-        <Pressable style={[styles.backdrop, { backgroundColor: theme.backdropBg }]} onPress={handleClose} />
-        <View
-          style={[
-            styles.sheet,
-            { backgroundColor: theme.surface, paddingBottom: insets.bottom + 16 },
-          ]}
+      <GestureHandlerRootView style={styles.modalRoot}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.overlay}
         >
-          <View style={[styles.handle, { backgroundColor: theme.slatePale }]} />
-
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: theme.textPrimary }]}>New Task</Text>
-            <Pressable onPress={handleClose} style={styles.closeBtn}>
-              <Feather name="x" size={22} color={theme.textSecondary} />
-            </Pressable>
-          </View>
-
-          <TextInput
-            style={[
-              styles.input,
-              {
-                color: theme.textPrimary,
-                backgroundColor: theme.surfaceHover,
-                borderColor: theme.border,
-              },
-            ]}
-            placeholder="What needs to be done?"
-            placeholderTextColor={theme.textMuted}
-            value={text}
-            onChangeText={setText}
-            autoFocus
-            returnKeyType="next"
-            onSubmitEditing={handleAdd}
-            testID="add-todo-input"
+          <Pressable 
+            style={[styles.backdrop, { backgroundColor: theme.backdropBg }]} 
+            onPress={handleClose} 
           />
+          <GestureDetector gesture={panGesture}>
+            <Animated.View
+              style={[
+                styles.sheet,
+                { backgroundColor: theme.surface, paddingBottom: insets.bottom + 16 },
+                animatedStyle,
+              ]}
+            >
+              <View style={[styles.handle, { backgroundColor: theme.slatePale }]} />
 
-          <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Description (optional)</Text>
-          <TextInput
-            style={[
-              styles.descriptionInput,
-              {
-                color: theme.textPrimary,
-                backgroundColor: theme.surfaceHover,
-                borderColor: theme.border,
-              },
-            ]}
-            placeholder="Add more details..."
-            placeholderTextColor={theme.textMuted}
-            value={description}
-            onChangeText={setDescription}
-            multiline
-            numberOfLines={3}
-            textAlignVertical="top"
-            returnKeyType="done"
-            onSubmitEditing={handleAdd}
-            testID="add-todo-description"
-          />
+              <View style={styles.header}>
+                <Text style={[styles.title, { color: theme.textPrimary }]}>New Task</Text>
+                <Pressable onPress={handleClose} style={styles.closeBtn}>
+                  <Feather name="x" size={22} color={theme.textSecondary} />
+                </Pressable>
+              </View>
 
-          <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Category</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.categoryRow}
-          >
-            {categories.map((cat) => (
-              <Pressable
-                key={cat}
-                onPress={() => {
-                  if (Platform.OS !== "web") {
-                    Haptics.selectionAsync();
-                  }
-                  setSelectedCategory(cat);
-                }}
+              <TextInput
                 style={[
-                  styles.catChip,
-                  { backgroundColor: theme.surfaceHover, borderColor: theme.border },
-                  selectedCategory === cat && { backgroundColor: theme.teal, borderColor: theme.teal },
+                  styles.input,
+                  {
+                    color: theme.textPrimary,
+                    backgroundColor: theme.surfaceHover,
+                    borderColor: theme.border,
+                  },
                 ]}
-              >
-                <Text
-                  style={[
-                    styles.catChipText,
-                    { color: theme.textSecondary },
-                    selectedCategory === cat && { color: "#fff" },
-                  ]}
-                >
-                  {cat}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
+                placeholder="What needs to be done?"
+                placeholderTextColor={theme.textMuted}
+                value={text}
+                onChangeText={setText}
+                autoFocus
+                returnKeyType="next"
+                onSubmitEditing={handleAdd}
+                testID="add-todo-input"
+              />
 
-          <Pressable
-            onPress={handleAdd}
-            style={({ pressed }) => [
-              styles.addButton,
-              { backgroundColor: theme.teal },
-              !text.trim() && { backgroundColor: theme.slatePale },
-              pressed && { opacity: 0.9 },
-            ]}
-            disabled={!text.trim()}
-            testID="confirm-add-todo"
-          >
-            <Feather name="plus" size={20} color="#fff" />
-            <Text style={styles.addButtonText}>Add Task</Text>
-          </Pressable>
-        </View>
-      </KeyboardAvoidingView>
+              <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Description (optional)</Text>
+              <TextInput
+                style={[
+                  styles.descriptionInput,
+                  {
+                    color: theme.textPrimary,
+                    backgroundColor: theme.surfaceHover,
+                    borderColor: theme.border,
+                  },
+                ]}
+                placeholder="Add more details..."
+                placeholderTextColor={theme.textMuted}
+                value={description}
+                onChangeText={setDescription}
+                multiline
+                numberOfLines={3}
+                textAlignVertical="top"
+                returnKeyType="done"
+                onSubmitEditing={handleAdd}
+                testID="add-todo-description"
+              />
+
+              <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Category</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.categoryRow}
+              >
+                {categories.map((cat) => (
+                  <Pressable
+                    key={cat}
+                    onPress={() => {
+                      if (Platform.OS !== "web") {
+                        Haptics.selectionAsync();
+                      }
+                      setSelectedCategory(cat);
+                    }}
+                    style={[
+                      styles.catChip,
+                      { backgroundColor: theme.surfaceHover, borderColor: theme.border },
+                      selectedCategory === cat && { backgroundColor: theme.teal, borderColor: theme.teal },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.catChipText,
+                        { color: theme.textSecondary },
+                        selectedCategory === cat && { color: "#fff" },
+                      ]}
+                    >
+                      {cat}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+
+              <Pressable
+                onPress={handleAdd}
+                style={({ pressed }) => [
+                  styles.addButton,
+                  { backgroundColor: theme.teal },
+                  !text.trim() && { backgroundColor: theme.slatePale },
+                  pressed && { opacity: 0.9 },
+                ]}
+                disabled={!text.trim()}
+                testID="confirm-add-todo"
+              >
+                <Feather name="plus" size={20} color="#fff" />
+                <Text style={styles.addButtonText}>Add Task</Text>
+              </Pressable>
+            </Animated.View>
+          </GestureDetector>
+        </KeyboardAvoidingView>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  modalRoot: {
+    flex: 1,
+  },
   overlay: {
     flex: 1,
     justifyContent: "flex-end",
   },
   backdrop: {
-    flex: 1,
+    ...StyleSheet.absoluteFillObject,
   },
   sheet: {
     borderTopLeftRadius: 24,
