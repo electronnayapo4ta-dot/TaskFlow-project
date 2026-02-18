@@ -33,8 +33,10 @@ export default function TodoItem({ item, onToggle, onDelete, onEdit, highlightTe
   const { theme } = useTheme();
   const isCompleted = item.status === "Completed";
   const translateX = useSharedValue(0);
+  const translateY = useSharedValue(0);
   const itemHeight = useSharedValue(64);
   const itemOpacity = useSharedValue(1);
+  const isDragging = useSharedValue(false);
 
   const triggerHaptic = () => {
     if (Platform.OS !== "web") {
@@ -65,23 +67,45 @@ export default function TodoItem({ item, onToggle, onDelete, onEdit, highlightTe
   };
 
   const pan = Gesture.Pan()
-    .activeOffsetX([-10, 10])
-    .onUpdate((e) => {
-      if (e.translationX < 0) {
-        translateX.value = Math.max(e.translationX, -120);
+    .onUpdate((event: any) => {
+      console.log('Pan update:', { x: event.translationX, y: event.translationY });
+      
+      // Handle horizontal swipe for delete (original working code)
+      if (event.translationX < 0) {
+        translateX.value = Math.max(event.translationX, -120);
       }
+      
+      // Handle vertical drag - always update
+      translateY.value = event.translationY;
     })
-    .onEnd((e) => {
-      if (e.translationX < SWIPE_THRESHOLD) {
+    .onEnd(() => {
+      console.log('Pan ended');
+      
+      // Handle horizontal swipe end (original working code)
+      if (translateX.value < SWIPE_THRESHOLD) {
         translateX.value = withTiming(-120);
         runOnJS(triggerDelete)();
       } else {
         translateX.value = withSpring(0);
       }
+      
+      // Handle vertical drag end - reset position
+      translateY.value = withSpring(0);
     });
 
+  // Create gesture for edit/delete buttons
+  const tapGesture = Gesture.Tap()
+    .onStart(() => {
+      console.log('Tap detected');
+    });
+
+  // Combine gestures
+  const combinedGesture = Gesture.Simultaneous(pan, tapGesture);
+
   const animatedItemStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: translateX.value }],
+    transform: [{ translateX: translateX.value }, { translateY: translateY.value }],
+    opacity: isDragging.value ? 0.8 : 1,
+    zIndex: isDragging.value ? 1000 : 1,
   }));
 
   const animatedDeleteStyle = useAnimatedStyle(() => ({
@@ -216,23 +240,78 @@ export default function TodoItem({ item, onToggle, onDelete, onEdit, highlightTe
       >
         <Feather name="x" size={16} color={theme.textMuted} />
       </Pressable>
-
-      {Platform.OS === "web" && (
-        <Pressable
-          onPress={() => onDelete(item.id)}
-          style={styles.webDeleteBtn}
-          testID={`todo-delete-${item.id}`}
-        >
-          <Feather name="x" size={16} color={theme.textMuted} />
-        </Pressable>
-      )}
     </View>
   );
 
   if (Platform.OS === "web") {
     return (
       <Animated.View style={containerStyle}>
-        <View style={styles.wrapper}>{innerContent}</View>
+        <View style={styles.wrapper}>
+          <Animated.View style={[styles.deleteBackground, animatedDeleteStyle]}>
+            <Feather name="trash-2" size={20} color="#fff" />
+          </Animated.View>
+          <GestureDetector gesture={combinedGesture}>
+            <Animated.View style={animatedItemStyle}>
+              <View style={[styles.container, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <Pressable
+                  onPress={handleTogglePress}
+                  style={styles.checkButton}
+                  testID={`todo-toggle-${item.id}`}
+                >
+                  <View
+                    style={[
+                      styles.checkbox,
+                      { borderColor: theme.slatePale },
+                      isCompleted && {
+                        backgroundColor: theme.teal,
+                        borderColor: theme.teal,
+                      },
+                    ]}
+                  >
+                    {isCompleted && (
+                      <Feather name="check" size={14} color="#fff" />
+                    )}
+                  </View>
+                </Pressable>
+
+                <Pressable onPress={handleTogglePress} style={styles.content}>
+                  {renderText()}
+                  <View style={styles.metaRow}>
+                    <View
+                      style={[
+                        styles.categoryBadge,
+                        { backgroundColor: categoryColor + "18" },
+                      ]}
+                    >
+                      <View
+                        style={[styles.categoryDot, { backgroundColor: categoryColor }]}
+                      />
+                      <Text style={[styles.categoryText, { color: categoryColor }]}>
+                        {item.category}
+                      </Text>
+                    </View>
+                  </View>
+                </Pressable>
+
+                <Pressable
+                  onPress={handleEditPress}
+                  style={styles.editBtn}
+                  testID={`todo-edit-${item.id}`}
+                >
+                  <Feather name="edit-2" size={16} color={theme.textMuted} />
+                </Pressable>
+
+                <Pressable
+                  onPress={() => onDelete(item.id)}
+                  style={styles.deleteBtn}
+                  testID={`todo-delete-${item.id}`}
+                >
+                  <Feather name="x" size={16} color={theme.textMuted} />
+                </Pressable>
+              </View>
+            </Animated.View>
+          </GestureDetector>
+        </View>
       </Animated.View>
     );
   }
@@ -243,7 +322,7 @@ export default function TodoItem({ item, onToggle, onDelete, onEdit, highlightTe
         <Animated.View style={[styles.deleteBackground, animatedDeleteStyle]}>
           <Feather name="trash-2" size={20} color="#fff" />
         </Animated.View>
-        <GestureDetector gesture={pan}>
+        <GestureDetector gesture={combinedGesture}>
           <Animated.View style={animatedItemStyle}>
             {innerContent}
           </Animated.View>
